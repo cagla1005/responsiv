@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glücksrad</title>
+
+<style>
+* {
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  margin: 0;
+  background: #eef2f7;
+}
+
+/* Layout */
+.container {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  padding: 15px;
+}
+
+/* Sidebar */
+.left {
+  flex: 1 1 280px;
+}
+
+/* Main */
+.main {
+  flex: 2 1 400px;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Card Design */
+.card {
+  background: white;
+  padding: 12px;
+  border-radius: 10px;
+}
+
+/* Inputs */
+input, textarea {
+  width: 100%;
+  padding: 6px;
+  margin-bottom: 5px;
+}
+
+/* Buttons */
+button {
+  padding: 10px;
+  cursor: pointer;
+  border: none;
+  border-radius: 6px;
+}
+
+.primary {
+  background: #0078d7;
+  color: white;
+}
+
+/* Wheel area */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.wheel-container {
+  flex: 1 1 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.wheel-wrapper {
+  position: relative;
+  width: 100%;
+  max-width: 320px;
+}
+
+canvas {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 50%;
+  border: 4px solid black;
+}
+
+.pointer {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  border-left: 10px solid transparent;
+  border-right: 10px solid transparent;
+  border-bottom: 20px solid red;
+}
+
+/* Results */
+.result-area {
+  flex: 1 1 200px;
+}
+
+.result-box {
+  background: #fff;
+  padding: 6px;
+  margin-bottom: 5px;
+  border-radius: 6px;
+}
+
+.bar {
+  height: 4px;
+  margin-top: 2px;
+  background: green;
+}
+
+/* Mobile tweak */
+@media(max-width: 600px){
+  .container {
+    flex-direction: column;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<!-- LEFT -->
+<div class="left">
+  <div class="card">
+    <h3>Frage & Antworten</h3>
+
+    <textarea id="question">Finden werdende Mütter an der HSD genug Unterstützung?</textarea>
+
+    <input id="a" value="Ja">
+    <input id="b" value="Nein">
+    <input id="c" value="Weiß nicht">
+    <input id="d" value="Mehr Unterstützung">
+
+    <button class="primary" onclick="start()">Start</button>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<h2 id="qText"></h2>
+
+<div class="row">
+
+  <!-- Wheel -->
+  <div class="wheel-container">
+    <button class="primary" onclick="spin()">Drehen</button>
+
+    <div class="wheel-wrapper">
+      <div class="pointer"></div>
+      <canvas id="wheel"></canvas>
+    </div>
+
+    <h3 id="result"></h3>
+  </div>
+
+  <!-- Results -->
+  <div class="result-area" id="results"></div>
+
+</div>
+</div>
+
+</div>
+
+<script>
+let weights = [1,1,1,1];
+let options = [];
+let rotation = 0;
+let spinning = false;
+
+const wheel = document.getElementById("wheel");
+const ctx = wheel.getContext("2d");
+
+const qText = document.getElementById("qText");
+const resultText = document.getElementById("result");
+const resultsDiv = document.getElementById("results");
+
+/* RESPONSIVE CANVAS */
+function resizeCanvas() {
+  let size = wheel.clientWidth;
+  wheel.width = size;
+  wheel.height = size;
+  draw();
+}
+window.addEventListener("resize", resizeCanvas);
+
+/* START */
+function start(){
+  options = [
+    a.value,
+    b.value,
+    c.value,
+    d.value
+  ];
+
+  qText.innerText = question.value;
+
+  resizeCanvas();
+  show();
+}
+
+/* RESULTS */
+function show(){
+  let total = weights.reduce((a,b)=>a+b);
+  resultsDiv.innerHTML = "";
+
+  ["A","B","C","D"].forEach((label,i)=>{
+    let p = (weights[i]/total*100).toFixed(0);
+
+    resultsDiv.innerHTML += `
+      <div class="result-box">
+        ${label}: ${options[i]} (${p}%)
+        <div class="bar" style="width:${p}%"></div>
+      </div>
+    `;
+  });
+}
+
+/* DRAW */
+function draw(){
+  let total = weights.reduce((a,b)=>a+b);
+  let start = 0;
+
+  ctx.clearRect(0,0,wheel.width,wheel.height);
+
+  let center = wheel.width/2;
+  let radius = wheel.width/2;
+
+  let colors = ["#0078d7","#00b894","#fdcb6e","#e17055"];
+
+  for(let i=0;i<4;i++){
+    let slice = weights[i]/total * 2*Math.PI;
+
+    ctx.beginPath();
+    ctx.moveTo(center,center);
+    ctx.arc(center,center,radius,start,start+slice);
+    ctx.fillStyle = colors[i];
+    ctx.fill();
+
+    let angle = start + slice/2;
+
+    let x = center + Math.cos(angle)*radius*0.6;
+    let y = center + Math.sin(angle)*radius*0.6;
+
+    ctx.fillStyle = "white";
+    ctx.font = `bold ${radius*0.08}px Arial`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    let percent = (weights[i]/total*100).toFixed(0)+"%";
+    ctx.fillText(options[i] + " " + percent, x, y);
+
+    start += slice;
+  }
+}
+
+/* SPIN */
+function spin(){
+  if(spinning) return;
+  spinning = true;
+
+  let total = weights.reduce((a,b)=>a+b);
+  let r = Math.random()*total;
+
+  let sum = 0;
+  let i;
+  for(i=0;i<4;i++){
+    sum += weights[i];
+    if(r <= sum) break;
+  }
+
+  let sliceAngle = 360 / 4;
+  let target = 360 - (i * sliceAngle) - sliceAngle/2;
+
+  rotation += 1440 + target;
+
+  wheel.style.transition = "transform 1s ease-out";
+  wheel.style.transform = `rotate(${rotation}deg)`;
+
+  setTimeout(()=>{
+    weights[i]++;
+    show();
+    draw();
+    resultText.innerText = "Ergebnis: " + options[i];
+    spinning = false;
+  },1000);
+}
+
+/* INIT */
+start();
+</script>
+
+</body>
+</html>
